@@ -5,6 +5,8 @@ library(tidyverse)
 library(plotly)
 library(manipulate)
 
+has_made_prediction <- -1
+
 loan <- read_csv("loan_cleaned.csv") %>%
 mutate(loan_status = as.factor(if_else(loan_status == 1, "Approved", "Rejected")),
        previous_loan_defaults_on_file = ifelse(previous_loan_defaults_on_file == "Yes", 1, 0),
@@ -55,6 +57,8 @@ ui <- page_navbar(
 # Server
 server <- function(input, output) {
   user_prediction <- eventReactive(input$prediction_button, ignoreNULL = FALSE, {
+    has_made_prediction <<- has_made_prediction + 1
+    
     new_data <- data.frame(
       person_age = input$age,
       person_gender = tolower(input$gender), # Convert "Female"/"Male" to "female"/"male"
@@ -75,16 +79,24 @@ server <- function(input, output) {
  
   output$prediction_result <- renderUI({
     res <- user_prediction()
-    
-    # Change colors based on status (Green for Approved, Red for Rejected)
-    bg_color <- ifelse(res$status == "Approved", "#d4edda", "#f8d7da")
-    text_color <- ifelse(res$status == "Approved", "#155724", "#721c24")
-    
-    div(
-      style = sprintf("background-color: %s; color: %s; padding: 15px; border-radius: 5px; text-align: center;", bg_color, text_color),
-      h3(sprintf("Predicted Status: %s", res$status), style = "margin-top: 0;"),
-      h5(sprintf("Approval Probability: %.1f%%", res$prob * 100), style = "margin-bottom: 0;")
-    )
+    if (has_made_prediction > 0) {
+      
+      # Change colors based on status (Green for Approved, Red for Rejected)
+      bg_color <- ifelse(res$status == "Approved", "#d4edda", "#f8d7da")
+      text_color <- ifelse(res$status == "Approved", "#155724", "#721c24")
+      
+      div(
+        style = sprintf("background-color: %s; color: %s; padding: 15px; border-radius: 5px; text-align: center;", bg_color, text_color),
+        h3(sprintf("Predicted Status: %s", res$status), style = "margin-top: 0;"),
+        h5(sprintf("Approval Probability: %.1f%%", res$prob * 100), style = "margin-bottom: 0;")
+      )
+    } else {
+      div(
+        style = sprintf("background-color: %s; color: %s; padding: 15px; border-radius: 5px; text-align: center;", "lightyellow", 0),
+        h3("Predicted Status: NA", style = "margin-top: 0;"),
+        h5("Make a prediction and press \"Run Prediction\" to see results", style = "margin-bottom: 0;")
+      )
+    }
   })
   output$plot1 <- renderPlotly({
     if (input$filter_age == "All")

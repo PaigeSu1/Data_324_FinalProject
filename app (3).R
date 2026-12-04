@@ -3,14 +3,15 @@ library(bslib)
 library(readr)
 library(tidyverse)
 library(plotly)
-library(manipulate)
 
 has_made_prediction <- -1
 
 loan <- read_csv("loan_cleaned.csv") %>%
 mutate(loan_status = as.factor(if_else(loan_status == 1, "Approved", "Rejected")),
        previous_loan_defaults_on_file = ifelse(previous_loan_defaults_on_file == "Yes", 1, 0),
-       previous_loan_defaults_on_file = factor(previous_loan_defaults_on_file))
+       previous_loan_defaults_on_file = factor(previous_loan_defaults_on_file),
+      income_group = factor(income_group, levels = c("Low Income", "Lower-Middle", "Upper-Middle", "High Income")))
+ cb_palette <- c("#0072B2", "#D55E00")
 
 fit <- glm(loan_status ~ person_age + person_gender + person_income + loan_amnt + credit_score,
            data = loan,
@@ -128,6 +129,7 @@ server <- function(input, output) {
     p1 <- ggplot(loan_filtered, aes(x=person_income, y=credit_score)) +
            geom_point(aes(color=loan_status), alpha=1, size=1) +
            stat_smooth(method = "glm", family = "binomial") +
+           scale_color_manual(values = cb_palette) +
            scale_x_log10() +
            coord_cartesian(xlim=c(5000, 2500000), ylim=c(300, 850)) +
            labs(title="Income vs Credit Score", x="Annual Income ($)", 
@@ -164,11 +166,15 @@ server <- function(input, output) {
     
     p2 <- ggplot(loan_filtered) +
             geom_boxplot(aes(x=income_group, y=loan_amnt, fill=loan_status), alpha=0.5) +
+            scale_fill_manual(values = cb_palette) +
             coord_cartesian(ylim=c(500, 35000)) +
             labs(title="Distributions of Requested Loan Amounts by Approval Status 
                  Across Income Groups", x="Income Group", y="Loan Amount ($)")
     ggplotly(p2) %>%
-      layout(boxmode = "group")
+      layout(boxmode = "group",xaxis = list(
+          categoryorder = "array",
+          categoryarray = levels(loan$income_group))
+             )
   })
 }
 
